@@ -1,94 +1,199 @@
 {
-  "name": "WhatsApp AI Text Starter Bot (Free Edition)",
+  "name": "WhatsApp AI Starter Agent (Gemini + Cloud API)",
   "nodes": [
     {
       "parameters": {
-        "updates": [
-          "messages"
-        ]
+        "content": "## 🚀 WhatsApp AI Starter Bot (Free Edition)\n\n### Quick Setup:\n1. **WhatsApp Incoming:** Copy the Production Webhook URL and paste it into your Meta App Dashboard -> WhatsApp -> Configuration.\n2. **Message a model:** Select your Google Gemini API credential.\n3. **Send WhatsApp Reply:** Replace `YOUR_WHATSAPP_PHONE_NUMBER_ID` and `YOUR_WHATSAPP_ACCESS_TOKEN`.\n\n---\n### 💎 Upgrade to Full Multimodal Pro Version\nWant Voice-to-Voice audio replies, Vision product/receipt analysis, PostgreSQL subscription quotas, and receipt anti-fraud verification?\n👉 Get the full production template: https://payhip.com",
+        "height": 340,
+        "width": 460,
+        "color": 4
       },
-      "id": "whatsapp-trigger-node",
-      "name": "WhatsApp Trigger",
-      "type": "n8n-nodes-base.whatsAppTrigger",
+      "id": "sticky-guide-01",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        240,
-        300
+        -600,
+        -140
       ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-ai-starter",
+        "options": {}
+      },
+      "id": "d516ebb9-7890-40e1-8f90-113bf593804d",
+      "name": "WhatsApp Incoming",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -600,
+        260
+      ],
+      "webhookId": "e0f1bc5b-90e9-4bad-be45-d25f66d6ee06"
     },
     {
       "parameters": {
         "conditions": {
-          "string": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.messages[0].type }}",
-              "value2": "text"
+              "id": "check-text-msg",
+              "leftValue": "={{ $json.body.entry[0].changes[0].value.messages[0].type }}",
+              "rightValue": "text",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
-          ]
-        }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "id": "filter-text-only",
-      "name": "Text Messages Only",
+      "id": "22d5df6e-911f-42fa-a9b3-99d8e3d0d7f7",
+      "name": "Only Text Messages",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 1,
+      "typeVersion": 2.4,
       "position": [
-        460,
-        300
+        -340,
+        260
       ]
     },
     {
       "parameters": {
-        "prompt": "You are a helpful WhatsApp AI assistant. Reply concisely and politely to the customer message: {{ $json.messages[0].text.body }}"
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!staticData.chats) staticData.chats = {};\n\nconst value = $('WhatsApp Incoming').first().json.body.entry[0].changes[0].value;\nconst msg = value.messages[0];\nconst phone = msg.from;\nconst userText = msg.text?.body || '';\n\nconst history = Array.isArray(staticData.chats[phone]) ? staticData.chats[phone] : [];\nconst historyText = history.length > 0\n  ? history.map(m => `${m.role === 'user' ? 'Customer' : 'Assistant'}: ${m.text}`).join('\\n')\n  : 'No previous conversation.';\n\nreturn [{ json: { phone, userText, historyText } }];\n"
       },
-      "id": "gemini-text-node",
-      "name": "Google Gemini AI",
-      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -80,
+        240
+      ],
+      "id": "c8d25e0f-4ccf-485c-9f0d-c5e47ef515b5",
+      "name": "Load Memory"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 2.5 Flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "You are a helpful, concise WhatsApp AI Customer Support and Sales Assistant for [COMPANY_NAME]. Always respond clearly and politely in the exact same language the customer uses.",
+              "role": "model"
+            },
+            {
+              "content": "=Previous Conversation:\n{{ $json.historyText }}\n\nCustomer Message:\n{{ $json.userText }}"
+            }
+          ]
+        },
+        "simplify": false,
+        "options": {
+          "maxOutputTokens": 280,
+          "temperature": 0.4
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        180,
+        240
+      ],
+      "id": "5500ccbf-cd83-4986-87c7-faf0cb56f069",
+      "name": "Message a model"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/YOUR_WHATSAPP_PHONE_NUMBER_ID/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_WHATSAPP_ACCESS_TOKEN"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"messaging_product\": \"whatsapp\",\n  \"recipient_type\": \"individual\",\n  \"to\": \"{{ $('Load Memory').first().json.phone }}\",\n  \"type\": \"text\",\n  \"text\": {\n    \"preview_url\": false,\n    \"body\": {{ JSON.stringify(($json.candidates?.[0]?.content?.parts?.[0]?.text || $json.content?.parts?.[0]?.text || $json.text || \"Thank you, please try again shortly.\").toString().slice(0, 3800)) }}\n  }\n}",
+        "options": {}
+      },
+      "id": "786eb7a6-5ef0-4fd7-ba09-fdbcfaa5a8f4",
+      "name": "Send WhatsApp Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!staticData.chats) staticData.chats = {};\n\nconst phone = $('Load Memory').first().json.phone;\nconst userText = $('Load Memory').first().json.userText;\nconst botReply = $('Message a model').first().json.candidates?.[0]?.content?.parts?.[0]?.text || 'Reply sent';\n\nif (!Array.isArray(staticData.chats[phone])) staticData.chats[phone] = [];\nstaticData.chats[phone].push({ role: 'user', text: userText, time: Date.now() });\nstaticData.chats[phone].push({ role: 'assistant', text: botReply, time: Date.now() });\nif (staticData.chats[phone].length > 10) staticData.chats[phone] = staticData.chats[phone].slice(-10);\n\nreturn [{ json: { status: 'saved', phone } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         680,
         240
-      ]
-    },
-    {
-      "parameters": {
-        "operation": "send",
-        "recipientPhoneNumber": "={{ $('WhatsApp Trigger').item.json.messages[0].from }}",
-        "textBody": "={{ $json.text }}"
-      },
-      "id": "whatsapp-reply-node",
-      "name": "Send WhatsApp Reply",
-      "type": "n8n-nodes-base.whatsApp",
-      "typeVersion": 1,
-      "position": [
-        920,
-        240
-      ]
+      ],
+      "id": "448a01e4-6a4f-4be3-be1e-1cc21f87ffcd",
+      "name": "Save Memory"
     }
   ],
   "connections": {
-    "WhatsApp Trigger": {
+    "WhatsApp Incoming": {
       "main": [
         [
           {
-            "node": "Text Messages Only",
+            "node": "Only Text Messages",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Text Messages Only": {
+    "Only Text Messages": {
       "main": [
         [
           {
-            "node": "Google Gemini AI",
+            "node": "Load Memory",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Load Memory": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Google Gemini AI": {
+    "Message a model": {
       "main": [
         [
           {
@@ -98,6 +203,20 @@
           }
         ]
       ]
+    },
+    "Send WhatsApp Reply": {
+      "main": [
+        [
+          {
+            "node": "Save Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1"
   }
 }
