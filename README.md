@@ -7,6 +7,10 @@ A production-ready **n8n AI Agent architecture** designed to automate customer s
 ### 🚀 Get the Complete Pro Version (Voice-to-Voice, Vision & Anti-Fraud)
 Want the full, plug-and-play `.json` workflow with all 6 enterprise modules already wired and tested?
 
+
+👉 **[Download the Full Pro Workflow on Payhip ($29 - PayPal & Card)](https://payhip.com/b/P5ZOC)**
+
+
 👉 **[Download the Full Pro Workflow on Gumroad ($29)](https://abdoufatahlo.gumroad.com/l/whatsapp-ai-agent-n8n)**
 
 ---
