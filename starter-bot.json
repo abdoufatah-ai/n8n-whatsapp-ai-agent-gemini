@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## 🚀 WhatsApp AI Starter Bot (Free Edition)\n\n### Quick Setup:\n1. **WhatsApp Incoming:** Copy the Production Webhook URL and paste it into your Meta App Dashboard -> WhatsApp -> Configuration.\n2. **Message a model:** Select your Google Gemini API credential.\n3. **Send WhatsApp Reply:** Replace `YOUR_WHATSAPP_PHONE_NUMBER_ID` and `YOUR_WHATSAPP_ACCESS_TOKEN`.\n\n---\n### 💎 Upgrade to Full Multimodal Pro Version\nWant Voice-to-Voice audio replies, Vision product/receipt analysis, PostgreSQL subscription quotas, and receipt anti-fraud verification?\n👉 Get the full production template: https://payhip.com",
+        "content": "## 🚀 WhatsApp AI Starter Bot (Free Edition - n8n 3.0 Ready)\n\n### Quick Setup:\n1. **WhatsApp Incoming:** Copy the Production Webhook URL and paste it into your Meta App Dashboard -> WhatsApp -> Configuration.\n2. **Message a model:** Select your Google Gemini API credential.\n3. **Send WhatsApp Reply:** Replace `YOUR_WHATSAPP_PHONE_NUMBER_ID` and `YOUR_WHATSAPP_ACCESS_TOKEN`.\n\n---\n### 💎 Upgrade to Full Multimodal Pro Version\nWant Voice-to-Voice audio replies, Vision product/receipt analysis, PostgreSQL subscription quotas, and receipt anti-fraud verification?\n👉 Get the full production template: https://gumroad.com",
         "height": 340,
         "width": 460,
         "color": 4
@@ -40,7 +40,7 @@
             "caseSensitive": true,
             "leftValue": "",
             "typeValidation": "strict",
-            "version": 4
+            "version": 2
           },
           "conditions": [
             {
@@ -60,7 +60,7 @@
       "id": "22d5df6e-911f-42fa-a9b3-99d8e3d0d7f7",
       "name": "Only Text Messages",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2.4,
+      "typeVersion": 2.2,
       "position": [
         -340,
         260
@@ -68,7 +68,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!staticData.chats) staticData.chats = {};\n\nconst value = $('WhatsApp Incoming').first().json.body.entry[0].changes[0].value;\nconst msg = value.messages[0];\nconst phone = msg.from;\nconst userText = msg.text?.body || '';\n\nconst history = Array.isArray(staticData.chats[phone]) ? staticData.chats[phone] : [];\nconst historyText = history.length > 0\n  ? history.map(m => `${m.role === 'user' ? 'Customer' : 'Assistant'}: ${m.text}`).join('\\n')\n  : 'No previous conversation.';\n\nreturn [{ json: { phone, userText, historyText } }];\n"
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!staticData.chats) staticData.chats = {};\nif (!staticData.processedIds) staticData.processedIds = [];\n\nconst value = $('WhatsApp Incoming').first().json.body.entry[0].changes[0].value;\nconst msg = value.messages[0];\nconst wamid = msg.id || '';\nconst phone = msg.from;\nconst userText = msg.text?.body || '';\n\nif (wamid && staticData.processedIds.includes(wamid)) {\n  return [];\n}\nif (wamid) {\n  staticData.processedIds.push(wamid);\n  if (staticData.processedIds.length > 500) {\n    staticData.processedIds = staticData.processedIds.slice(-500);\n  }\n}\n\nconst history = Array.isArray(staticData.chats[phone]) ? staticData.chats[phone] : [];\nconst historyText = history.length > 0\n  ? history.map(m => `${m.role === 'user' ? 'Customer' : 'Assistant'}: ${m.text}`).join('\\n')\n  : 'No previous conversation.';\n\nreturn [{ json: { phone, userText, historyText } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -105,7 +105,7 @@
         }
       },
       "type": "@n8n/n8n-nodes-langchain.googleGemini",
-      "typeVersion": 1.2,
+      "typeVersion": 1,
       "position": [
         180,
         240
@@ -132,7 +132,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{\n  \"messaging_product\": \"whatsapp\",\n  \"recipient_type\": \"individual\",\n  \"to\": \"{{ $('Load Memory').first().json.phone }}\",\n  \"type\": \"text\",\n  \"text\": {\n    \"preview_url\": false,\n    \"body\": {{ JSON.stringify(($json.candidates?.[0]?.content?.parts?.[0]?.text || $json.content?.parts?.[0]?.text || $json.text || \"Thank you, please try again shortly.\").toString().slice(0, 3800)) }}\n  }\n}",
+        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"recipient_type\": \"individual\",\n  \"to\": \"{{ $('Load Memory').first().json.phone }}\",\n  \"type\": \"text\",\n  \"text\": {\n    \"preview_url\": false,\n    \"body\": {{ JSON.stringify(($json.candidates?.[0]?.content?.parts?.[0]?.text || $json.content?.parts?.[0]?.text || $json.text || \"Thank you, please try again shortly.\").toString().replace(/\\*\\*/g, '*').slice(0, 3800)) }}\n  }\n}",
         "options": {}
       },
       "id": "786eb7a6-5ef0-4fd7-ba09-fdbcfaa5a8f4",
@@ -216,7 +216,9 @@
       ]
     }
   },
+  "active": false,
   "settings": {
     "executionOrder": "v1"
-  }
+  },
+  "tags": []
 }
